@@ -226,11 +226,15 @@ Expo - это <u>фреймворк</u>, который
 
 + __Заставка (Splash Screen)__: Настраивается в app.json через плагин expo-splash-screen. По умолчанию он использует ту же иконку по центру цветного фона. 
   + Важное ограничение: Заставку невозможно увидеть в Expo Go или при обычной разработке (npx expo start). Чтобы протестировать её, необходимо создать сборку для распространения (Preview или Production build) через EAS.
-  0. Ресурсы для обучения (Learning resources)
+## Ресурсы для обучения (Learning resources)
 Для дальнейшего роста как разработчика Expo/React Native рекомендуется изучить:
 
-    React: Углубите знания о хуках (useState, useEffect, useRef, useCallback), так как они являются основой управления состоянием в Expo.
-    Flexbox: Изучите руководство по макетам в React Native (justifyContent, alignItems, flexDirection), так как это основной способ верстки.
-    Expo Router: Официальная документация по вложенным маршрутам, динамическим параметрам ([id].tsx) и модальным окнам как маршрутам.
-    EAS (Expo Application Services): Изучите процесс создания Development builds (собственных сборок для тестирования нативного кода) и процесс отправки приложений в App Store и Google Play.
-    Отладка (Debugging): Освойте использование React Native Debugger, Flipper или встроенных инструментов Chrome DevTools для веб-версии для поиска ошибок и анализа производительности.
+1. React: Углубите знания о хуках (`useState`, `useEffect`, `useRef`, `useCallback`), так как они являются основой управления состоянием в Expo.
+
+2. Flexbox: Изучите руководство по макетам в React Native (`justifyContent`, `alignItems`, `flexDirection`), так как это основной способ верстки.
+
+3. Expo Router: Официальная документация по вложенным маршрутам, динамическим параметрам (`[id].tsx`) и модальным окнам как маршрутам.
+
+4. EAS (Expo Application Services): Изучите процесс создания Development builds (собственных сборок для тестирования нативного кода) и процесс отправки приложений в App Store и Google Play.
+
+5. Отладка (Debugging): Освойте использование React Native Debugger, Flipper или встроенных инструментов Chrome DevTools для веб-версии для поиска ошибок и анализа производительности.
