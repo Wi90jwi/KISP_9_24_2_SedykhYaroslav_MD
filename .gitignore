@@ -45,13 +45,13 @@ yarn-error.log*
 next-env.d.ts
 
 
-# Node.js (зависимости и логи)
+# Node.js (ќќќќќќќќќќќ ќ ќќќќ)
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
 
-# Архивы и файлы сборки React Native
+# ќќќќќќ ќ ќќќќќ ќќќќќќ React Native
 .expo/
 .metro/
 dist/
