@@ -1,23 +1,11 @@
 import { useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
-
-const SRC = {
-  slide: require('@/assets/sounds/slide.wav'),
-  spawn: require('@/assets/sounds/spawn.wav'),
-  merge: require('@/assets/sounds/merge.wav'),
-  win: require('@/assets/sounds/win.wav'),
-  lose: require('@/assets/sounds/lose.wav'),
-};
-export type SoundName = keyof typeof SRC;
-
+const ONE = require('../assets/sounds/merge.wav');
+const RATES: Record<string, number> = { slide: 0.6, spawn: 1.6, merge: 1, win: 1.4, lose: 0.45 };
+export type SoundName = 'slide' | 'spawn' | 'merge' | 'win' | 'lose';
 export function useGameSound() {
-  const slide = useAudioPlayer(SRC.slide);
-  const spawn = useAudioPlayer(SRC.spawn);
-  const merge = useAudioPlayer(SRC.merge);
-  const win = useAudioPlayer(SRC.win);
-  const lose = useAudioPlayer(SRC.lose);
-  const players = { slide, spawn, merge, win, lose };
+  const player = useAudioPlayer(Platform.OS === 'web' ? null : ONE);
   const muted = useRef(false);
   const ctx = useRef<any>(null);
   const play = useCallback((name: SoundName) => {
@@ -39,11 +27,8 @@ export function useGameSound() {
       } catch {}
       return;
     }
-    try { const p = players[name]; p.seekTo(0); p.play(); } catch {}
-  }, [slide, spawn, merge, win, lose]);
-  const setMuted = useCallback((m: boolean) => {
-    muted.current = m;
-    Object.values(players).forEach(p => { try { p.volume = m ? 0 : 1; } catch {} });
-  }, [slide, spawn, merge, win, lose]);
+    try { if (player) { player.playbackRate = RATES[name] ?? 1; player.seekTo(0); player.play(); } } catch {}
+  }, [player]);
+  const setMuted = useCallback((m: boolean) => { muted.current = m; try { if (player) player.volume = m ? 0 : 1; } catch {} }, [player]);
   return { play, setMuted };
 }

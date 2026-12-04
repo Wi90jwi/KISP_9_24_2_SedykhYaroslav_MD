@@ -1,7 +1,6 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Dimensions, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 const FW = Math.min(Dimensions.get('window').width - 40, 340);
 const ASPECTS = [{ label: '1:1', v: 1 }, { label: '4:5', v: 0.8 }, { label: '3:4', v: 0.75 }, { label: '16:9', v: 16 / 9 }];
@@ -11,13 +10,13 @@ function Slider({ label, min, max, step, value, onChange, accent, fmt }: { label
   const [w, setW] = useState(1);
   const latest = useRef({ min, max, step, onChange, w });
   latest.current = { min, max, step, onChange, w };
+  const apply = (x: number) => { const L = latest.current; const r = clamp(x / L.w, 0, 1); const raw = L.min + r * (L.max - L.min); L.onChange(Math.round(raw / L.step) * L.step); };
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: e => apply(e.nativeEvent.locationX),
     onPanResponderMove: e => apply(e.nativeEvent.locationX),
   })).current;
-  const apply = (x: number) => { const L = latest.current; const r = clamp(x / L.w, 0, 1); const raw = L.min + r * (L.max - L.min); L.onChange(Math.round(raw / L.step) * L.step); };
   const pct = ((value - min) / (max - min)) * 100;
   return (
     <View style={sl.row}>
@@ -47,31 +46,25 @@ export default function PhotoEditor({ frameRef, selectedImage, onSave, children 
   const [bright, setBright] = useState(1);
   const [warm, setWarm] = useState(0);
   const [rot, setRot] = useState(0);
-  const [zoom, setZoom] = useState(1.15);
+  const [scale, setScale] = useState(1.15);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
   const [flipH, setFlipH] = useState(false);
   const [flipV, setFlipV] = useState(false);
+  const scaleRef = useRef(scale); scaleRef.current = scale;
+  const pinchStart = useRef(1.15);
   const FH = Math.round(FW / aspect);
 
-  const tx = useSharedValue(0), ty = useSharedValue(0), scale = useSharedValue(1.15);
-  const rotV = useSharedValue(0), fh = useSharedValue(1), fv = useSharedValue(1), pinchStart = useSharedValue(1.15);
-  useEffect(() => { rotV.value = rot; }, [rot]);
-  useEffect(() => { fh.value = flipH ? -1 : 1; }, [flipH]);
-  useEffect(() => { fv.value = flipV ? -1 : 1; }, [flipV]);
-  useAnimatedReaction(scale, v => runOnJS(setZoom)(Math.round(v * 100) / 100), [scale]);
-
-  const pan = Gesture.Pan().onChange(e => { tx.value += e.changeX; ty.value += e.changeY; });
-  const pinch = Gesture.Pinch().onStart(() => { pinchStart.value = scale.value; }).onUpdate(e => { scale.value = clamp(pinchStart.value * e.scale, 0.6, 3); });
+  const pan = Gesture.Pan().onChange(e => { setPos(p => ({ x: p.x + e.changeX, y: p.y + e.changeY })); });
+  const pinch = Gesture.Pinch()
+    .onStart(() => { pinchStart.current = scaleRef.current; })
+    .onUpdate(e => { setScale(clamp(pinchStart.current * e.scale, 0.6, 3)); });
   const composed = Gesture.Simultaneous(pan, pinch);
-
-  const imgStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { rotateZ: rotV.value + 'deg' }, { scale: scale.value }, { scaleX: fh.value }, { scaleY: fv.value }],
-  }));
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const node = frameRef.current as unknown as HTMLElement | null;
     if (!node) return;
-    const onWheel = (e: WheelEvent) => { e.preventDefault(); scale.value = clamp(scale.value * (e.deltaY < 0 ? 1.08 : 0.92), 0.6, 3); };
+    const onWheel = (e: WheelEvent) => { e.preventDefault(); setScale(s => clamp(s * (e.deltaY < 0 ? 1.08 : 0.92), 0.6, 3)); };
     node.addEventListener('wheel', onWheel, { passive: false });
     const st = document.createElement('style');
     st.textContent = '::-webkit-scrollbar{width:10px}::-webkit-scrollbar-track{background:#1c2026}::-webkit-scrollbar-thumb{background:linear-gradient(#f2764b,#d6246e);border-radius:8px;border:2px solid #1c2026}::-webkit-scrollbar-thumb:hover{background:linear-gradient(#ffb347,#d6246e)}';
@@ -79,16 +72,21 @@ export default function PhotoEditor({ frameRef, selectedImage, onSave, children 
     return () => { node.removeEventListener('wheel', onWheel); document.head.removeChild(st); };
   }, [frameRef]);
 
-  const reset = () => { tx.value = 0; ty.value = 0; scale.value = 1.15; setZoom(1.15); setRot(0); setRadius(18); setBright(1); setWarm(0); setFlipH(false); setFlipV(false); setAspect(0.8); };
+  const reset = () => { setPos({ x: 0, y: 0 }); setScale(1.15); setRot(0); setRadius(18); setBright(1); setWarm(0); setFlipH(false); setFlipV(false); setAspect(0.8); };
   const kid = isValidElement(children) ? cloneElement(children as any, { block: pan }) : children;
+  const imgTransform = [{ translateX: pos.x }, { translateY: pos.y }, { rotate: rot + 'deg' }, { scale }, { scaleX: flipH ? -1 : 1 }, { scaleY: flipV ? -1 : 1 }];
 
   return (
     <View style={s.wrap}>
       <View ref={frameRef} collapsable={false} style={[s.frame, { width: FW, height: FH, borderRadius: radius }]}>
         <GestureDetector gesture={composed}>
-          <Animated.View style={[s.imgWrap, { width: FW * 1.5, height: FH * 1.5, left: -FW * 0.25, top: -FH * 0.25 }, imgStyle]}>
-            <Animated.Image source={selectedImage ? { uri: selectedImage } : require('@/assets/images/background-image.png')} style={s.img} resizeMode="cover" />
-          </Animated.View>
+          <View style={[s.imgWrap, { width: FW * 1.5, height: FH * 1.5, left: -FW * 0.25, top: -FH * 0.25, transform: imgTransform }]}>
+            <View style={s.imgBox}>
+              {selectedImage ? (
+                <View style={s.imgBox}><Text style={s.loading}></Text></View>
+              ) : null}
+            </View>
+          </View>
         </GestureDetector>
         {bright < 1 && <View pointerEvents="none" style={[s.overlay, { backgroundColor: '#000', opacity: 1 - bright }]} />}
         {bright > 1 && <View pointerEvents="none" style={[s.overlay, { backgroundColor: '#fff', opacity: (bright - 1) * 0.8 }]} />}
@@ -106,7 +104,7 @@ export default function PhotoEditor({ frameRef, selectedImage, onSave, children 
             </Pressable>
           ))}
         </View>
-        <Slider label="Масштаб" min={0.6} max={3} step={0.05} value={zoom} onChange={v => { scale.value = v; }} accent="#ffd33d" fmt={v => v.toFixed(2) + '×'} />
+        <Slider label="Масштаб" min={0.6} max={3} step={0.05} value={scale} onChange={setScale} accent="#ffd33d" fmt={v => v.toFixed(2) + '×'} />
         <Slider label="Поворот" min={-180} max={180} step={5} value={rot} onChange={setRot} accent="#8b3dff" fmt={v => v + '°'} />
         <Slider label="Углы" min={0} max={40} step={2} value={radius} onChange={setRadius} accent="#39c6ff" fmt={v => v + 'px'} />
         <Slider label="Яркость" min={0.4} max={1.6} step={0.05} value={bright} onChange={setBright} accent="#ffb347" />
@@ -127,7 +125,8 @@ const s = StyleSheet.create({
   wrap: { alignItems: 'center' },
   frame: { backgroundColor: '#2b2033', overflow: 'hidden', borderWidth: 1, borderColor: '#433152', position: 'relative' },
   imgWrap: { position: 'absolute' },
-  img: { width: '100%', height: '100%' },
+  imgBox: { width: '100%', height: '100%' },
+  loading: { color: '#b9a8c4' },
   overlay: { ...StyleSheet.absoluteFillObject },
   hint: { color: '#b9a8c4', fontSize: 11, marginTop: 10, marginBottom: 12, textAlign: 'center' },
   panel: { width: FW, backgroundColor: '#2f343c', borderWidth: 1, borderColor: '#433152', borderRadius: 16, padding: 14 },
